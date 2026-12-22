@@ -153,9 +153,12 @@ internal static class SchemaHelper
 
     private static Task<bool> ColumnsExistAsync(DbContext db, string table, string? schema, IReadOnlyCollection<string> columns, CancellationToken ct)
     {
+        // Columns are qualified with a table alias: SQLite treats an unknown *unqualified* double-quoted
+        // identifier as a string literal, so "SELECT "Missing" FROM t" would succeed for a missing column.
         var helper = db.GetService<ISqlGenerationHelper>();
-        var list = string.Join(", ", columns.Select(c => helper.DelimitIdentifier(c)));
-        return CanQueryAsync(db, "SELECT " + list + " FROM " + Delimit(db, table, schema) + " WHERE 1 = 0", ct);
+        var alias = helper.DelimitIdentifier("t");
+        var list = string.Join(", ", columns.Select(c => alias + "." + helper.DelimitIdentifier(c)));
+        return CanQueryAsync(db, "SELECT " + list + " FROM " + Delimit(db, table, schema) + " " + alias + " WHERE 1 = 0", ct);
     }
 
     private static string Delimit(DbContext db, string table, string? schema) =>
