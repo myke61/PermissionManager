@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Locally the tests run on .NET 11. CI also runs them on .NET 10: dotnet test -p:TestAllFrameworks=true -->
+    <TargetFrameworks Condition="'$(TestAllFrameworks)' == 'true'">net10.0;net11.0</TargetFrameworks>
+    <TargetFramework Condition="'$(TestAllFrameworks)' != 'true'">net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <!-- xUnit v3 test projects must be executables -->
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <AspNetVersion Condition="'$(TargetFramework)' == 'net10.0'">10.0.0</AspNetVersion>
+    <AspNetVersion Condition="'$(TargetFramework)' != 'net10.0'">11.0.0</AspNetVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
+    <PackageReference Include="xunit.v3" Version="3.2.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.0" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="$(AspNetVersion)" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="$(AspNetVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\PermissionManager\PermissionManager.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

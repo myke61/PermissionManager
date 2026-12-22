@@ -1,0 +1,1592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Access Management</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --panel: #ffffff; --line: #e4e7ec; --line-strong: #d0d5dd;
+    --text: #101828; --muted: #667085; --soft: #f2f4f7;
+    --accent: #3b5bdb; --accent-soft: #edf0fd; --danger: #d92d20; --danger-soft: #fef3f2;
+    --ok: #079455; --ok-soft: #ecfdf3; --radius: 10px;
+    --side: #111827; --side-text: #cbd2dc; --side-muted: #8a94a6; --side-hover: #1f2937; --side-active: #2a3446;
+    --get: #067647; --get-bg: #ecfdf3; --post: #175cd3; --post-bg: #eff8ff;
+    --put: #b54708; --put-bg: #fffaeb; --del: #b42318; --del-bg: #fef3f2;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: var(--bg); color: var(--text); }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  .hidden { display: none !important; }
+  svg { flex: none; }
+
+  /* ---------- Language select ---------- */
+  .lang { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-strong); border-radius: 8px; padding: 0 8px; background: #fff; height: 34px; color: var(--muted); }
+  .lang select { border: 0; background: transparent; padding: 6px 2px; outline: none; cursor: pointer; color: var(--text); font-weight: 550; }
+
+  /* ---------- Login ---------- */
+  .login-wrap { min-height: 100%; display: grid; place-items: center; padding: 24px; background: radial-gradient(1200px 600px at 10% -10%, #e8edfc 0%, transparent 60%), var(--bg); }
+  .login { position: relative; width: 100%; max-width: 380px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 32px 28px 28px; box-shadow: 0 12px 32px rgba(16,24,40,.08); }
+  .login .lang { position: absolute; top: 16px; right: 16px; }
+  .login .logo { width: 40px; height: 40px; border-radius: 10px; background: var(--accent); display: grid; place-items: center; color: #fff; margin-bottom: 16px; }
+  .login h1 { font-size: 20px; margin: 0 0 4px; letter-spacing: -.01em; }
+  .login p { margin: 0 0 22px; color: var(--muted); }
+
+  /* ---------- Shell ---------- */
+  .shell { display: grid; grid-template-columns: 232px 1fr; min-height: 100vh; }
+  .sidebar { background: var(--side); color: var(--side-text); padding: 18px 12px; position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 20px; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px; color: #fff; font-weight: 650; letter-spacing: -.01em; }
+  .brand .logo { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); display: grid; place-items: center; }
+  .nav { display: grid; gap: 4px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; color: var(--side-text); padding: 10px 12px; border-radius: 8px; cursor: pointer; font-weight: 550; text-align: left; }
+  .nav-item:hover { background: var(--side-hover); color: #fff; }
+  .nav-item.active { background: var(--side-active); color: #fff; box-shadow: inset 3px 0 0 var(--accent); }
+  .nav-item .count { margin-left: auto; font-size: 12px; color: var(--side-muted); font-weight: 500; }
+
+  .main-col { min-width: 0; display: flex; flex-direction: column; }
+  .topbar { height: 60px; display: flex; align-items: center; gap: 16px; padding: 0 24px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  .topbar h1 { font-size: 17px; margin: 0; letter-spacing: -.01em; }
+  .top-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+  .me { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+  .me b { color: var(--text); font-weight: 600; }
+
+  .main { display: grid; grid-template-columns: 300px 1fr; gap: 20px; padding: 20px 24px; max-width: 1320px; width: 100%; align-items: start; }
+
+  @media (max-width: 960px) {
+    .shell { grid-template-columns: 1fr; }
+    .sidebar { position: static; height: auto; flex-direction: row; align-items: center; padding: 10px 12px; gap: 12px; }
+    .brand span:last-child { display: none; }
+    .nav { grid-auto-flow: column; }
+    .nav-item { padding: 8px 12px; }
+    .nav-item .count { display: none; }
+    .topbar { padding: 0 12px; }
+    .me span { display: none; }
+    .main { grid-template-columns: 1fr; padding: 12px; }
+  }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+  .list-card { position: sticky; top: 80px; max-height: calc(100vh - 100px); display: flex; flex-direction: column; }
+  @media (max-width: 960px) { .list-card { position: static; max-height: 280px; } }
+  .list-head { padding: 12px; border-bottom: 1px solid var(--line); display: flex; gap: 8px; }
+  .list { overflow: auto; padding: 6px; }
+  .item { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; background: none; padding: 9px 10px; border-radius: 8px; cursor: pointer; }
+  .item:hover { background: var(--soft); }
+  .item.active { background: var(--accent-soft); }
+  .item .name { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .sub { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .grow { flex: 1; min-width: 0; }
+  .avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--soft); color: var(--muted); display: grid; place-items: center; font-weight: 600; font-size: 12px; flex: none; }
+  .item.active .avatar { background: #fff; color: var(--accent); }
+  .empty { color: var(--muted); padding: 24px 12px; text-align: center; }
+
+  .detail { padding: 22px 24px; }
+  .detail-head { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
+  .detail-head h2 { font-size: 18px; margin: 0; letter-spacing: -.01em; }
+  .detail-head .spacer { flex: 1; }
+  .section { padding: 18px 0; border-top: 1px solid var(--line); }
+  .section:first-of-type { border-top: 0; padding-top: 0; }
+  .section h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+
+  label.field { display: block; }
+  label.field span { display: block; font-size: 13px; font-weight: 550; margin-bottom: 6px; }
+  input[type=text], input[type=password], input[type=email], input[type=search], textarea {
+    width: 100%; padding: 9px 11px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; outline: none;
+  }
+  input:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  input:disabled { background: var(--soft); color: var(--muted); }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--line-strong); background: #fff; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 550; white-space: nowrap; }
+  .btn:hover { background: var(--soft); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { filter: brightness(.95); }
+  .btn.danger { color: var(--danger); border-color: #fecdca; }
+  .btn.danger:hover { background: var(--danger-soft); }
+  .btn.danger-solid { background: var(--danger); border-color: var(--danger); color: #fff; }
+  .btn.danger-solid:hover { filter: brightness(.95); }
+  .btn.small { padding: 6px 10px; font-size: 13px; }
+  .btn.block { width: 100%; }
+  .btn:disabled { opacity: .55; cursor: default; }
+
+  .switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+  .switch input { appearance: none; width: 36px; height: 20px; border-radius: 999px; background: var(--line-strong); position: relative; cursor: pointer; transition: background .15s; margin: 0; }
+  .switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .switch input:checked { background: var(--ok); }
+  .switch input:checked::after { left: 18px; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line-strong); border-radius: 999px; padding: 6px 12px; cursor: pointer; user-select: none; background: #fff; }
+  .chip input { margin: 0; accent-color: var(--accent); }
+  .chip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+  .pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: var(--soft); color: var(--muted); white-space: nowrap; }
+  .pill.off { background: var(--danger-soft); color: var(--danger); }
+  .pill.super { background: var(--accent-soft); color: var(--accent); }
+  .sec-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .sec-row .hint { margin-top: 4px; }
+  .sec-actions { margin-top: 12px; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+  table.audit.sessions td { vertical-align: middle; }
+  table.audit.sessions td.act-cell { text-align: right; white-space: nowrap; }
+  .dev-name { font-weight: 600; }
+  .dev-name .pill { margin-left: 6px; font-weight: 600; }
+
+  /* ---------- Permission tree ---------- */
+  .tree-tools { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .tree-tools input { max-width: 340px; }
+  .tree-tools .count { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .tree { display: grid; gap: 10px; }
+  .group { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .group-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--soft); cursor: pointer; user-select: none; }
+  .group-head .title { font-weight: 600; }
+  .group-head .meta { color: var(--muted); font-size: 12px; margin-left: auto; }
+  .group-head input, .action input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+  .action { display: grid; grid-template-columns: 16px 58px minmax(150px, 1.1fr) 1fr auto; gap: 10px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--line); cursor: pointer; }
+  .action .aname .key { display: block; font-weight: 400; color: var(--muted); font-size: 11.5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .badge-new { font-size: 11px; color: var(--ok); background: var(--ok-soft); padding: 2px 7px; border-radius: 999px; white-space: nowrap; margin-left: 6px; font-weight: 600; }
+  .group-head .gkey { color: var(--muted); font-weight: 400; font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-left: 6px; }
+  .tree-tools .only-new { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); white-space: nowrap; cursor: pointer; }
+  .tree-tools .only-new input { accent-color: var(--accent); margin: 0; }
+  .action:hover { background: #fafbfc; }
+  .action .aname { font-weight: 550; }
+  .action .route { color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .action.inherited { cursor: default; }
+  .action.inherited .aname { color: var(--muted); }
+  .from-role { font-size: 11px; color: var(--accent); background: var(--accent-soft); padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
+  .stale { font-size: 11px; color: var(--put); background: var(--put-bg); padding: 2px 7px; border-radius: 999px; white-space: nowrap; margin-left: 6px; font-weight: 500; }
+  @media (max-width: 640px) { .action { grid-template-columns: 16px 52px 1fr auto; } .action .route { display: none; } }
+  .m { font-size: 10.5px; font-weight: 700; letter-spacing: .03em; padding: 2px 0; border-radius: 5px; text-align: center; background: var(--soft); color: var(--muted); }
+  .m.GET { background: var(--get-bg); color: var(--get); }
+  .m.POST { background: var(--post-bg); color: var(--post); }
+  .m.PUT, .m.PATCH { background: var(--put-bg); color: var(--put); }
+  .m.DELETE { background: var(--del-bg); color: var(--del); }
+
+  .note { padding: 12px 14px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); }
+  .note.warn { background: var(--danger-soft); color: var(--danger); }
+  .footer-bar { display: flex; gap: 10px; justify-content: flex-end; padding-top: 18px; border-top: 1px solid var(--line); }
+
+  /* ---------- Login extras ---------- */
+  .link { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font-weight: 550; font-size: 13px; }
+  .link:hover { text-decoration: underline; }
+  .login-row { display: flex; justify-content: flex-end; margin-top: 8px; }
+  .info-line { color: var(--ok); background: var(--ok-soft); border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-top: 10px; }
+  .me-btn { display: flex; align-items: center; gap: 8px; border: 0; background: none; cursor: pointer; padding: 4px 8px; border-radius: 8px; color: var(--muted); }
+  .me-btn:hover { background: var(--soft); }
+  .me-btn b { color: var(--text); font-weight: 600; }
+
+  /* ---------- Form modal ---------- */
+  .modal.form { text-align: left; max-width: 420px; }
+  .modal.form h3 { margin-bottom: 16px; }
+  .modal.form .field { margin-bottom: 12px; }
+  .modal.form .modal-actions { justify-content: flex-end; margin-top: 8px; }
+  .modal.form .error-line { margin: 0 0 8px; }
+
+  /* ---------- Audit ---------- */
+  .main.single { grid-template-columns: 1fr; }
+  .audit-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  .audit-tools select, .audit-tools input { padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; }
+  .audit-tools input[type=search] { width: auto; flex: 1; min-width: 200px; max-width: 340px; }
+  .audit-tools .total { margin-left: auto; color: var(--muted); font-size: 13px; }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+  table.audit { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.audit th { text-align: left; font-weight: 600; color: var(--muted); background: var(--soft); padding: 10px 12px; white-space: nowrap; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  table.audit td { padding: 10px 12px; border-top: 1px solid var(--line); vertical-align: top; }
+  table.audit td.time { white-space: nowrap; color: var(--muted); }
+  table.audit td.ip { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .act { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--soft); color: var(--text); white-space: nowrap; }
+  .act.ok { background: var(--ok-soft); color: var(--ok); }
+  .act.bad { background: var(--danger-soft); color: var(--danger); }
+  .act.info { background: var(--accent-soft); color: var(--accent); }
+  .diff-add { color: var(--ok); }
+  .diff-rem { color: var(--danger); }
+  .muted { color: var(--muted); }
+  .pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; flex-wrap: wrap; }
+  .pager .range { color: var(--muted); font-size: 13px; }
+  .pager .pages { display: flex; align-items: center; gap: 4px; }
+  .pager button { min-width: 34px; height: 34px; padding: 0 10px; border: 1px solid var(--line-strong); background: #fff; border-radius: 8px; cursor: pointer; font-weight: 550; }
+  .pager button:hover:not(:disabled) { background: var(--soft); }
+  .pager button.current { background: var(--accent); border-color: var(--accent); color: #fff; cursor: default; }
+  .pager button:disabled:not(.current) { opacity: .45; cursor: default; }
+  .pager .gap { color: var(--muted); padding: 0 4px; }
+
+  /* ---------- Request logs ---------- */
+  table.audit tr.clickable { cursor: pointer; }
+  table.audit tr.clickable:hover td { background: #fafbfc; }
+  td.path { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  td.num { text-align: right; white-space: nowrap; color: var(--muted); }
+  .status { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: var(--soft); }
+  .status.s2 { background: var(--ok-soft); color: var(--ok); }
+  .status.s3 { background: var(--accent-soft); color: var(--accent); }
+  .status.s4 { background: var(--put-bg); color: var(--put); }
+  .status.s5 { background: var(--danger-soft); color: var(--danger); }
+  .err-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--danger); margin-left: 6px; vertical-align: middle; }
+  .modal.wide { max-width: 900px; text-align: left; max-height: calc(100vh - 40px); overflow: auto; padding: 22px 24px; }
+  .modal.wide h3 { display: flex; align-items: center; gap: 10px; font-size: 16px; margin-bottom: 14px; word-break: break-all; }
+  .kv { display: grid; grid-template-columns: 150px 1fr; gap: 6px 14px; font-size: 13px; margin-bottom: 16px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; word-break: break-all; }
+  .block-title { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; margin: 16px 0 8px; }
+  pre.code { margin: 0; background: #0f172a; color: #e2e8f0; border-radius: 8px; padding: 12px 14px; font-size: 12px; line-height: 1.5; overflow: auto; max-height: 320px; white-space: pre-wrap; word-break: break-word; }
+  pre.code.err { background: #2a0f12; color: #fecdca; }
+
+  /* ---------- Toast (errors) ---------- */
+  .toast { position: fixed; right: 20px; bottom: 20px; max-width: 400px; padding: 12px 16px; border-radius: 10px; background: var(--danger); color: #fff; box-shadow: 0 10px 30px rgba(16,24,40,.2); opacity: 0; transform: translateY(8px); transition: all .2s; pointer-events: none; z-index: 30; }
+  .toast.show { opacity: 1; transform: none; }
+  .error-line { color: var(--danger); font-size: 13px; min-height: 18px; margin-top: 10px; }
+
+  /* ---------- Modal (success / confirm) ---------- */
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(16,24,40,.45); display: grid; place-items: center; padding: 20px; z-index: 40; animation: fade .15s ease-out; }
+  .modal { width: 100%; max-width: 400px; background: #fff; border-radius: 16px; padding: 28px 24px 20px; text-align: center; box-shadow: 0 24px 48px rgba(16,24,40,.2); animation: pop .2s cubic-bezier(.2,.9,.3,1.2); position: relative; overflow: hidden; }
+  .modal-icon { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto 14px; }
+  .modal-icon.success { background: var(--ok-soft); color: var(--ok); }
+  .modal-icon.danger { background: var(--danger-soft); color: var(--danger); }
+  .modal-icon.success path { stroke-dasharray: 30; stroke-dashoffset: 30; animation: draw .4s .12s ease-out forwards; }
+  .modal h3 { margin: 0 0 6px; font-size: 18px; letter-spacing: -.01em; }
+  .modal p { margin: 0 0 20px; color: var(--muted); }
+  .modal p b { color: var(--text); }
+  .modal-actions { display: flex; gap: 10px; justify-content: center; }
+  .modal-actions .btn { min-width: 110px; }
+  .modal-progress { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--ok); width: 100%; transform-origin: left; }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes pop { from { opacity: 0; transform: scale(.94) translateY(6px); } }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  @keyframes shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+</style>
+</head>
+<body>
+
+<!-- ================= Login ================= -->
+<div id="login-view" class="login-wrap hidden">
+  <form id="login-form" class="login" autocomplete="on">
+    <label class="lang" data-lang-host></label>
+    <div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
+    <h1 data-i18n="app.title"></h1>
+
+    <!-- Sign in -->
+    <div id="panel-login">
+      <p data-i18n="login.subtitle"></p>
+      <label class="field"><span id="login-label"></span><input id="login-user" type="text" autocomplete="username"></label>
+      <div style="height:12px"></div>
+      <label class="field"><span data-i18n="login.password"></span><input id="login-pass" type="password" autocomplete="current-password"></label>
+      <div class="login-row hidden" id="forgot-row"><button type="button" class="link" id="show-forgot" data-i18n="forgot.link"></button></div>
+      <div class="error-line" id="login-error"></div>
+      <button class="btn primary block" type="submit" style="margin-top:6px" data-i18n="login.submit"></button>
+    </div>
+
+    <!-- Forgot password -->
+    <div id="panel-forgot" class="hidden">
+      <p data-i18n="forgot.subtitle"></p>
+      <label class="field"><span id="forgot-label"></span><input id="forgot-user" type="text" autocomplete="username"></label>
+      <div class="error-line" id="forgot-error"></div>
+      <div class="info-line hidden" id="forgot-info" data-i18n="forgot.sent"></div>
+      <button class="btn primary block" type="button" id="forgot-submit" style="margin-top:6px" data-i18n="forgot.submit"></button>
+      <div class="login-row"><button type="button" class="link" data-back-to-login data-i18n="forgot.back"></button></div>
+    </div>
+
+    <!-- New password (link from the email) -->
+    <div id="panel-reset" class="hidden">
+      <p data-i18n="reset.subtitle"></p>
+      <label class="field"><span data-i18n="reset.newPassword"></span><input id="reset-pass" type="password" autocomplete="new-password"></label>
+      <div style="height:12px"></div>
+      <label class="field"><span data-i18n="reset.confirmPassword"></span><input id="reset-pass2" type="password" autocomplete="new-password"></label>
+      <div class="error-line" id="reset-error"></div>
+      <div class="info-line hidden" id="reset-info" data-i18n="reset.done"></div>
+      <button class="btn primary block" type="button" id="reset-submit" style="margin-top:6px" data-i18n="reset.submit"></button>
+      <div class="login-row"><button type="button" class="link" data-back-to-login data-i18n="forgot.back"></button></div>
+    </div>
+  </form>
+</div>
+
+<!-- ================= App ================= -->
+<div id="app-view" class="shell hidden">
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg></span>
+      <span data-i18n="app.title"></span>
+    </div>
+    <nav class="nav">
+      <button class="nav-item" data-tab="users">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span data-i18n="nav.users"></span><span class="count" id="count-users"></span>
+      </button>
+      <button class="nav-item" data-tab="roles">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><circle cx="12" cy="11" r="2.5"/><path d="M12 13.5V16"/></svg>
+        <span data-i18n="nav.roles"></span><span class="count" id="count-roles"></span>
+      </button>
+      <button class="nav-item hidden" data-tab="audit" id="nav-audit">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>
+        <span data-i18n="nav.audit"></span>
+      </button>
+      <button class="nav-item hidden" data-tab="requests" id="nav-requests">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        <span data-i18n="nav.requests"></span>
+      </button>
+      <button class="nav-item" data-tab="security" id="nav-security">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><circle cx="12" cy="16" r="1.2"/></svg>
+        <span data-i18n="nav.security"></span>
+      </button>
+    </nav>
+  </aside>
+
+  <div class="main-col">
+    <header class="topbar">
+      <h1 id="page-title"></h1>
+      <div class="top-right">
+        <label class="lang" data-lang-host></label>
+        <button class="me-btn me" id="me-btn" data-i18n-title="nav.security"><span class="avatar" id="me-avatar"></span><span><b id="me-name"></b></span></button>
+        <button class="btn small" id="logout" data-i18n="common.logout"></button>
+      </div>
+    </header>
+    <main class="main" id="main">
+      <aside class="card list-card">
+        <div class="list-head">
+          <input type="search" id="list-search" data-i18n-placeholder="common.search">
+          <button class="btn primary" id="new-btn" data-i18n="common.new"></button>
+        </div>
+        <div class="list" id="list"></div>
+      </aside>
+      <section class="card detail" id="detail"></section>
+    </main>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="alert"></div>
+<div id="modal-root"></div>
+
+<script>
+(() => {
+  "use strict";
+  const API = "__PM_API_BASE__";
+  const LOGIN_MODE = "__PM_LOGIN_MODE__";   // UserName | Email | UserNameOrEmail
+  const I18N = __PM_I18N__;                 // { "tr": { "key": "value" }, "en": { ... } } — AdminUi/i18n/*.json
+  const FEATURES = __PM_FEATURES__;         // { passwordReset, auditLog }
+  const EMAIL_LOGIN = LOGIN_MODE === "Email";
+  const USERNAME_ONLY = LOGIN_MODE !== "Email" && LOGIN_MODE !== "UserNameOrEmail";
+  const TOKEN_KEY = "pm_admin_token";
+  const REFRESH_KEY = "pm_admin_refresh";
+  const LANG_KEY = "pm_admin_lang";
+  const AUTH_PATHS = ["/auth/login", "/auth/refresh", "/auth/logout"];
+
+  const S = {
+    token: sessionStorage.getItem(TOKEN_KEY),
+    refresh: sessionStorage.getItem(REFRESH_KEY),
+    lang: null,
+    me: null, tab: "users",
+    users: null, roles: null, groups: null,
+    errors: {},
+    selUser: null, selRole: null,
+    draft: null, search: "", treeFilter: "", treeOnlyNew: false,
+    security: { sessions: null, loading: false, error: null },
+    userSessions: { userId: null, items: null, loading: false, error: null },
+    audit: { items: [], total: 0, page: 0, action: "", search: "", loading: false, error: null },
+    requests: { items: [], total: 0, page: 0, method: "", status: "", path: "", user: "", ip: "", loading: false, error: null }
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  // ================= i18n =================
+  const LANGS = Object.keys(I18N);
+  function storageGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
+  function storageSet(k, v) { try { localStorage.setItem(k, v); } catch { /* ignore */ } }
+
+  function pickInitialLang() {
+    const saved = storageGet(LANG_KEY);
+    if (saved && I18N[saved]) return saved;
+    const browser = (navigator.languages || [navigator.language || ""]).map(l => String(l).slice(0, 2).toLowerCase());
+    return browser.find(l => I18N[l]) || (I18N.en ? "en" : LANGS[0]);
+  }
+
+  /** Translation: t("users.create"), t("roles.userCount", { n: 3 }). Missing keys fall back to English, then to the key itself. */
+  function t(key, vars) {
+    const dict = I18N[S.lang] || {};
+    let s = dict[key] ?? (I18N.en || {})[key] ?? key;
+    if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined && vars[k] !== null ? vars[k] : m));
+    return s;
+  }
+  /** Translation for HTML: variables are escaped, <b> in the translation is kept. */
+  function th(key, vars) {
+    const safe = {};
+    for (const k in (vars || {})) safe[k] = esc(vars[k]);
+    return t(key, safe);
+  }
+  const locale = () => (I18N[S.lang] || {})._locale || S.lang;
+
+  function setLang(lang) {
+    if (!I18N[lang]) return;
+    S.lang = lang;
+    storageSet(LANG_KEY, lang);
+    document.documentElement.lang = lang;
+    applyStaticTexts();
+    if (!$("app-view").classList.contains("hidden")) render();
+  }
+
+  function renderLangSelects() {
+    document.querySelectorAll("[data-lang-host]").forEach(host => {
+      host.innerHTML = `
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/></svg>
+        <select aria-label="${esc(t("common.language"))}">
+          ${LANGS.map(l => `<option value="${esc(l)}" ${l === S.lang ? "selected" : ""}>${esc(I18N[l]._name || l.toUpperCase())}</option>`).join("")}
+        </select>`;
+      host.querySelector("select").addEventListener("change", e => setLang(e.target.value));
+    });
+  }
+
+  function applyStaticTexts() {
+    document.title = t("app.title");
+    document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll("[data-i18n-placeholder]").forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });
+    document.querySelectorAll("[data-i18n-title]").forEach(el => { el.title = t(el.dataset.i18nTitle); });
+    const idLabel = t(EMAIL_LOGIN ? "login.email" : USERNAME_ONLY ? "login.userName" : "login.userNameOrEmail");
+    $("login-label").textContent = idLabel;
+    $("forgot-label").textContent = idLabel;
+    renderLangSelects();
+  }
+
+  // ================= Modal & toast =================
+  let toastTimer;
+  function toastError(msg) {
+    const el = $("toast");
+    el.textContent = msg;
+    el.className = "toast show";
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.className = "toast", 5000);
+  }
+
+  const ICON_OK = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const ICON_WARN = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>';
+
+  /** Opens a modal. buttons: [{ label, cls, value }]. Resolves with the chosen value when closed. */
+  function openModal({ icon, iconCls, title, html, buttons, autoCloseMs }) {
+    return new Promise(resolve => {
+      const root = $("modal-root");
+      root.innerHTML = `
+        <div class="modal-backdrop">
+          <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+            <div class="modal-icon ${iconCls}">${icon}</div>
+            <h3 id="modal-title">${esc(title)}</h3>
+            <p>${html}</p>
+            <div class="modal-actions">
+              ${buttons.map((b, i) => `<button class="btn ${b.cls || ""}" data-i="${i}">${esc(b.label)}</button>`).join("")}
+            </div>
+            ${autoCloseMs ? `<div class="modal-progress" style="animation: shrink ${autoCloseMs}ms linear forwards"></div>` : ""}
+          </div>
+        </div>`;
+      let timer;
+      const close = (value) => {
+        clearTimeout(timer);
+        document.removeEventListener("keydown", onKey);
+        root.innerHTML = "";
+        resolve(value);
+      };
+      const onKey = (e) => {
+        if (e.key === "Escape") close(buttons.find(b => b.cancel)?.value ?? null);
+        if (e.key === "Enter") close(buttons[buttons.length - 1].value);
+      };
+      document.addEventListener("keydown", onKey);
+      root.querySelector(".modal-backdrop").addEventListener("click", (e) => {
+        if (e.target.classList.contains("modal-backdrop")) close(buttons.find(b => b.cancel)?.value ?? null);
+      });
+      root.querySelectorAll("[data-i]").forEach(btn => btn.addEventListener("click", () => close(buttons[Number(btn.dataset.i)].value)));
+      root.querySelector(".modal-actions .btn:last-child").focus();
+      if (autoCloseMs) timer = setTimeout(() => close(true), autoCloseMs);
+    });
+  }
+
+  /** Form dialog. If onSubmit(values) throws, the error is shown in the dialog. */
+  function openFormModal({ title, fields, submitLabel, onSubmit }) {
+    return new Promise(resolve => {
+      const root = $("modal-root");
+      root.innerHTML = `
+        <div class="modal-backdrop">
+          <form class="modal form" role="dialog" aria-modal="true" aria-labelledby="modal-title" novalidate>
+            <h3 id="modal-title">${esc(title)}</h3>
+            ${fields.map(f => `<label class="field"><span>${esc(f.label)}</span>
+              <input type="${f.type || "text"}" name="${f.name}" autocomplete="${f.autocomplete || "off"}"></label>`).join("")}
+            <div class="error-line" id="modal-error"></div>
+            <div class="modal-actions">
+              <button type="button" class="btn" data-cancel>${esc(t("common.cancel"))}</button>
+              <button type="submit" class="btn primary">${esc(submitLabel)}</button>
+            </div>
+          </form>
+        </div>`;
+      const form = root.querySelector("form");
+      const close = (value) => { document.removeEventListener("keydown", onKey); root.innerHTML = ""; resolve(value); };
+      const onKey = (e) => { if (e.key === "Escape") close(null); };
+      document.addEventListener("keydown", onKey);
+      root.querySelector("[data-cancel]").addEventListener("click", () => close(null));
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const values = Object.fromEntries(fields.map(f => [f.name, form.elements[f.name].value]));
+        const btn = form.querySelector("[type=submit]");
+        btn.disabled = true;
+        $("modal-error").textContent = "";
+        try { const result = await onSubmit(values); close(result ?? true); }
+        catch (err) { $("modal-error").textContent = err.message; btn.disabled = false; }
+      });
+      form.elements[fields[0].name].focus();
+    });
+  }
+
+  async function changeOwnPassword() {
+    const done = await openFormModal({
+      title: t("account.changePassword"),
+      submitLabel: t("common.save"),
+      fields: [
+        { name: "current", label: t("account.currentPassword"), type: "password", autocomplete: "current-password" },
+        { name: "next", label: t("reset.newPassword"), type: "password", autocomplete: "new-password" },
+        { name: "confirm", label: t("reset.confirmPassword"), type: "password", autocomplete: "new-password" }
+      ],
+      onSubmit: async (v) => {
+        if (!v.current || !v.next) throw new Error(t("validation.password"));
+        if (v.next !== v.confirm) throw new Error(t("validation.passwordMismatch"));
+        const r = await api("POST", "/auth/change-password", { currentPassword: v.current, newPassword: v.next });
+        setTokens(r);
+        return true;
+      }
+    });
+    if (done) await showSuccess("success.passwordChanged", {});
+  }
+
+  function showSuccess(key, vars) {
+    return openModal({
+      icon: ICON_OK, iconCls: "success", title: t("success.title"), html: th(key, vars),
+      buttons: [{ label: t("common.ok"), cls: "primary", value: true }], autoCloseMs: 2600
+    });
+  }
+
+  function confirmDanger(titleKey, textKey, vars) {
+    return openModal({
+      icon: ICON_WARN, iconCls: "danger", title: t(titleKey), html: th(textKey, vars),
+      buttons: [
+        { label: t("common.cancel"), value: false, cancel: true },
+        { label: t("common.delete"), cls: "danger-solid", value: true }
+      ]
+    });
+  }
+
+  // ================= API =================
+  function errorMessage(data, status) {
+    if (data && data.code && (I18N[S.lang] || {})["errors." + data.code] !== undefined) {
+      const d = Array.isArray(data.details) ? data.details : [];
+      return t("errors." + data.code, { 0: d[0], 1: d[1], list: d.join(", ") });
+    }
+    let msg = (data && (data.error || data.title)) || t("errors.request_failed", { status });
+    if (data && data.errors && typeof data.errors === "object") msg += " " + Object.values(data.errors).flat().join(" ");
+    return msg;
+  }
+
+  function setTokens(r) {
+    S.token = r.accessToken;
+    S.refresh = r.refreshToken || null;
+    sessionStorage.setItem(TOKEN_KEY, S.token);
+    if (S.refresh) sessionStorage.setItem(REFRESH_KEY, S.refresh); else sessionStorage.removeItem(REFRESH_KEY);
+  }
+
+  // When the access token expires, renew it silently with the refresh token (one request at a time).
+  let refreshing = null;
+  function tryRefresh() {
+    if (!S.refresh) return Promise.resolve(false);
+    if (!refreshing) {
+      refreshing = (async () => {
+        try {
+          const res = await fetch(API + "/auth/refresh", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ refreshToken: S.refresh })
+          });
+          if (!res.ok) return false;
+          setTokens(await res.json());
+          return true;
+        } catch { return false; }
+      })().finally(() => { refreshing = null; });
+    }
+    return refreshing;
+  }
+
+  async function api(method, path, body, retried) {
+    let res;
+    try {
+      res = await fetch(API + path, {
+        method,
+        headers: Object.assign({ "Content-Type": "application/json" }, S.token ? { Authorization: "Bearer " + S.token } : {}),
+        body: body === undefined ? undefined : JSON.stringify(body)
+      });
+    } catch {
+      throw new Error(t("errors.network"));
+    }
+    if (res.status === 401 && !AUTH_PATHS.includes(path)) {
+      if (!retried && await tryRefresh()) return api(method, path, body, true);
+      clearSession();
+      throw new Error(t("errors.session_expired"));
+    }
+    if (res.status === 204) return null;
+    let data = null;
+    try { data = await res.json(); } catch { /* empty body */ }
+    if (!res.ok) {
+      if (res.status === 403 && (!data || !data.code || data.code === "forbidden"))
+        throw new Error(t("errors.forbidden") + (data && data.permission ? " (" + data.permission + ")" : ""));
+      throw new Error(errorMessage(data, res.status));
+    }
+    return data;
+  }
+
+  // ================= Auth =================
+  let panel = "login";
+  function showPanel(name) {
+    panel = name;
+    ["login", "forgot", "reset"].forEach(p => $("panel-" + p).classList.toggle("hidden", p !== name));
+    $("login-error").textContent = $("forgot-error").textContent = $("reset-error").textContent = "";
+    const focus = { login: "login-user", forgot: "forgot-user", reset: "reset-pass" }[name];
+    setTimeout(() => $(focus).focus(), 0);
+  }
+  $("show-forgot").addEventListener("click", () => {
+    $("forgot-user").value = $("login-user").value;
+    $("forgot-info").classList.add("hidden");
+    $("forgot-submit").classList.remove("hidden");
+    showPanel("forgot");
+  });
+  document.querySelectorAll("[data-back-to-login]").forEach(b => b.addEventListener("click", () => showPanel("login")));
+  $("forgot-submit").addEventListener("click", () => submitForgot());
+  $("reset-submit").addEventListener("click", () => submitReset());
+
+  async function submitForgot() {
+    $("forgot-error").textContent = "";
+    const id = $("forgot-user").value.trim();
+    if (!id) { $("forgot-error").textContent = t(EMAIL_LOGIN ? "validation.email" : "validation.userName"); return; }
+    try {
+      await api("POST", "/auth/forgot-password", Object.assign(EMAIL_LOGIN ? { email: id } : { userName: id }, { language: S.lang }));
+      $("forgot-info").classList.remove("hidden");
+      $("forgot-submit").classList.add("hidden");
+    } catch (err) { $("forgot-error").textContent = err.message; }
+  }
+
+  async function submitReset() {
+    $("reset-error").textContent = "";
+    const p1 = $("reset-pass").value, p2 = $("reset-pass2").value;
+    if (!p1) { $("reset-error").textContent = t("validation.password"); return; }
+    if (p1 !== p2) { $("reset-error").textContent = t("validation.passwordMismatch"); return; }
+    try {
+      await api("POST", "/auth/reset-password", { token: S.resetToken, newPassword: p1 });
+      S.resetToken = null;
+      history.replaceState(null, "", location.pathname);
+      $("reset-info").classList.remove("hidden");
+      $("reset-submit").classList.add("hidden");
+      $("reset-pass").value = $("reset-pass2").value = "";
+    } catch (err) { $("reset-error").textContent = err.message; }
+  }
+
+  $("login-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (panel === "forgot") return submitForgot();
+    if (panel === "reset") return submitReset();
+    $("login-error").textContent = "";
+    try {
+      const id = $("login-user").value.trim();
+      const r = await api("POST", "/auth/login", EMAIL_LOGIN
+        ? { email: id, password: $("login-pass").value }
+        : { userName: id, password: $("login-pass").value });
+      $("login-pass").value = "";
+      setTokens(r);
+      await boot();
+    } catch (err) { $("login-error").textContent = err.message; }
+  });
+
+  function clearSession() {
+    S.token = null; S.refresh = null; S.me = null;
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(REFRESH_KEY);
+    $("app-view").classList.add("hidden");
+    $("login-view").classList.remove("hidden");
+  }
+
+  // Sign out: revoke the refresh token on the server too
+  function logout() {
+    if (S.refresh) {
+      fetch(API + "/auth/logout", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken: S.refresh })
+      }).catch(() => {});
+    }
+    clearSession();
+  }
+  $("logout").addEventListener("click", logout);
+  $("me-btn").addEventListener("click", () => { S.tab = "security"; S.draft = null; render(); loadSecurity(); });
+
+  async function boot() {
+    if (!S.token) return clearSession();
+    try { S.me = await api("GET", "/auth/me"); } catch { return clearSession(); }
+    if (!S.me.isSuperAdmin) {
+      logout();
+      $("login-error").textContent = t("login.superAdminOnly");
+      return;
+    }
+    $("me-name").textContent = S.me.userName;
+    $("me-avatar").textContent = S.me.userName.slice(0, 2).toUpperCase();
+    $("login-view").classList.add("hidden");
+    $("app-view").classList.remove("hidden");
+    await loadAll();
+    render();
+  }
+
+  async function loadAll() {
+    const load = async (key, path) => {
+      try { S[key] = await api("GET", path); delete S.errors[key]; }
+      catch (e) { S[key] = null; S.errors[key] = e.message; }
+    };
+    await Promise.all([load("users", "/users"), load("roles", "/roles"), load("groups", "/permissions")]);
+  }
+
+  // ================= Navigation / list =================
+  document.querySelectorAll(".nav-item").forEach(b => b.addEventListener("click", () => {
+    S.tab = b.dataset.tab; S.search = ""; $("list-search").value = ""; S.draft = null; S.treeFilter = "";
+    render();
+    if (S.tab === "audit") loadAudit(0);
+    if (S.tab === "requests") loadRequests(0);
+    if (S.tab === "security") loadSecurity();
+  }));
+  $("list-search").addEventListener("input", (e) => { S.search = e.target.value.toLowerCase(); renderList(); });
+  $("new-btn").addEventListener("click", () => {
+    if (S.tab === "users") { S.selUser = null; S.draft = newUserDraft(); }
+    else { S.selRole = null; S.draft = newRoleDraft(); }
+    S.treeFilter = "";
+    render();
+  });
+  $("list").addEventListener("click", (e) => {
+    const el = e.target.closest("[data-id]");
+    if (!el) return;
+    const id = Number(el.dataset.id);
+    if (S.tab === "users") selectUser(id); else selectRole(id);
+  });
+
+  function render() {
+    document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.tab === S.tab));
+    $("page-title").textContent = t("nav." + S.tab);
+    const fullWidth = S.tab === "audit" || S.tab === "requests" || S.tab === "security";
+    $("main").classList.toggle("single", fullWidth);
+    document.querySelector(".list-card").classList.toggle("hidden", fullWidth);
+    $("count-users").textContent = S.users ? S.users.length : "";
+    $("count-roles").textContent = S.roles ? S.roles.length : "";
+    renderList();
+    renderDetail();
+  }
+
+  function renderList() {
+    if (S.tab === "audit" || S.tab === "requests" || S.tab === "security") return;
+    const list = $("list");
+    if (S.tab === "users") {
+      if (!S.users) { list.innerHTML = `<div class="empty">${esc(S.errors.users || t("common.loading"))}</div>`; return; }
+      const rows = S.users.filter(u => !S.search || u.userName.toLowerCase().includes(S.search) || (u.email || "").toLowerCase().includes(S.search));
+      list.innerHTML = rows.length ? rows.map(u => `
+        <button class="item ${S.selUser === u.id && S.draft && !S.draft.isNew ? "active" : ""}" data-id="${u.id}">
+          <span class="avatar">${esc(u.userName.slice(0, 2).toUpperCase())}</span>
+          <span class="grow"><div class="name">${esc(u.userName)}</div>
+            <div class="sub">${esc([EMAIL_LOGIN && u.email !== u.userName ? u.email : null, u.roles.map(r => r.name).join(", ") || t("users.noRole")].filter(Boolean).join(" · "))}</div></span>
+          ${u.isActive ? "" : `<span class="pill off">${esc(t("common.inactive"))}</span>`}
+          ${u.lockoutEnd ? `<span class="pill off">${esc(t("common.locked"))}</span>` : ""}
+        </button>`).join("") : `<div class="empty">${esc(t("users.notFound"))}</div>`;
+    } else {
+      if (!S.roles) { list.innerHTML = `<div class="empty">${esc(S.errors.roles || t("common.loading"))}</div>`; return; }
+      const rows = S.roles.filter(r => !S.search || r.name.toLowerCase().includes(S.search));
+      list.innerHTML = rows.length ? rows.map(r => `
+        <button class="item ${S.selRole === r.id && S.draft && !S.draft.isNew ? "active" : ""}" data-id="${r.id}">
+          <span class="grow"><div class="name">${esc(r.name)}</div>
+            <div class="sub">${esc(t("roles.userCount", { n: r.userCount }))} · ${esc(isSuperRole(r) ? t("roles.allPerms") : t("roles.permCount", { n: r.permissions.length }))}</div></span>
+          ${isSuperRole(r) ? `<span class="pill super">${esc(t("common.super"))}</span>` : ""}
+        </button>`).join("") : `<div class="empty">${esc(t("roles.notFound"))}</div>`;
+    }
+  }
+
+  // ================= Drafts =================
+  const superRoleName = () => (S.me && S.me.superAdminRoleName) || "SuperAdmin";
+  const isSuperRole = (r) => r && r.name.toLowerCase() === superRoleName().toLowerCase();
+
+  function newUserDraft() {
+    return { kind: "user", isNew: true, userName: "", email: "", isActive: true, password: "", roleIds: new Set(), perms: new Set() };
+  }
+  function newRoleDraft() {
+    return { kind: "role", isNew: true, name: "", description: "", perms: new Set() };
+  }
+  function selectUser(id) {
+    const u = (S.users || []).find(x => x.id === id);
+    if (!u) return;
+    S.selUser = id; S.treeFilter = "";
+    S.draft = { kind: "user", isNew: false, id: u.id, userName: u.userName, email: u.email || "", isActive: u.isActive, password: "",
+                lockoutEnd: u.lockoutEnd || null,
+                roleIds: new Set(u.roles.map(r => r.id)), perms: new Set() };
+    render();
+  }
+  function selectRole(id) {
+    const r = (S.roles || []).find(x => x.id === id);
+    if (!r) return;
+    S.selRole = id; S.treeFilter = "";
+    S.draft = { kind: "role", isNew: false, id: r.id, name: r.name, description: r.description || "", perms: new Set(r.permissions), isSuper: isSuperRole(r) };
+    render();
+  }
+
+  // ================= Detail =================
+  function renderDetail() {
+    if (S.tab === "audit") return renderAudit();
+    if (S.tab === "requests") return renderRequests();
+    if (S.tab === "security") return renderSecurity();
+    const d = $("detail");
+    const D = S.draft;
+    if (!D || D.kind !== (S.tab === "users" ? "user" : "role")) {
+      d.innerHTML = `<div class="empty">${t(S.tab === "users" ? "users.emptyHint" : "roles.emptyHint")}</div>`;
+      return;
+    }
+    d.innerHTML = D.kind === "user" ? userHtml(D) : roleHtml(D);
+    renderTree();
+    if (D.kind === "user" && !D.isNew) renderUserSessions();
+  }
+
+  function formatTime(iso) {
+    const date = new Date(/Z$|[+-]\d\d:\d\d$/.test(iso) ? iso : iso + "Z");
+    return date.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
+  }
+
+  function userHtml(D) {
+    const roles = (S.roles || []).filter(r => !isSuperRole(r));   // the SuperAdmin role can't be assigned
+    const isSelf = S.me && !D.isNew && D.id === S.me.id;
+    return `
+      <div class="detail-head">
+        <h2>${D.isNew ? esc(t("users.new")) : esc(D.userName)}</h2>
+        <span class="spacer"></span>
+        ${D.lockoutEnd ? `<span class="pill off" title="${esc(t("users.lockedTitle"))}">${esc(t("users.lockedUntil", { time: formatTime(D.lockoutEnd) }))}</span>
+          <button class="btn small" data-act="unlock">${esc(t("users.unlock"))}</button>` : ""}
+        ${D.isNew || isSelf ? "" : `<button class="btn danger small" data-act="delete-user">${esc(t("common.delete"))}</button>`}
+      </div>
+
+      <div class="section">
+        <h3>${esc(t("users.info"))}</h3>
+        <div class="grid2">
+          <label class="field"><span>${esc(t("users.userName"))}${D.isNew && !USERNAME_ONLY ? " " + esc(t("users.optional")) : ""}</span>
+            <input type="text" data-f="userName" value="${esc(D.userName)}" ${D.isNew ? "" : "disabled"} autocomplete="off"
+              placeholder="${D.isNew && !USERNAME_ONLY ? esc(t("users.userNameFromEmail")) : ""}"></label>
+          <label class="field"><span>${esc(t("users.email"))}${EMAIL_LOGIN ? " *" : ""}</span>
+            <input type="email" data-f="email" value="${esc(D.email)}" autocomplete="off" ${EMAIL_LOGIN ? "required" : ""}></label>
+          <label class="field"><span>${esc(t(D.isNew ? "users.password" : "users.newPassword"))}</span>
+            <input type="password" data-f="password" value="${esc(D.password)}" autocomplete="new-password" placeholder="${D.isNew ? "" : esc(t("users.keepPassword"))}"></label>
+          <div class="field" style="display:flex;align-items:flex-end;padding-bottom:8px">
+            <label class="switch"><input type="checkbox" data-f="isActive" ${D.isActive ? "checked" : ""} ${isSelf ? "disabled" : ""}> ${esc(t("common.active"))}</label>
+          </div>
+        </div>
+      </div>
+
+      ${D.isNew ? "" : `<div class="section">
+        <h3>${esc(t("sessions.title"))}</h3>
+        <div id="user-sessions-host"></div>
+      </div>`}
+
+      <div class="section">
+        <h3>${esc(t("users.roles"))}</h3>
+        ${userIsSuper(D) ? `<div class="chips" style="margin-bottom:10px"><span class="chip on" style="cursor:default">${esc(superRoleName())}</span></div>` : ""}
+        ${S.errors.roles ? `<div class="note warn">${esc(S.errors.roles)}</div>` :
+          roles.length ? `<div class="chips">${roles.map(r => `
+            <label class="chip ${D.roleIds.has(r.id) ? "on" : ""}">
+              <input type="checkbox" data-role="${r.id}" ${D.roleIds.has(r.id) ? "checked" : ""}> ${esc(r.name)}
+            </label>`).join("")}</div>` : `<div class="hint">${esc(t("users.noRolesDefined"))}</div>`}
+      </div>
+
+      <div class="section">
+        <h3>${esc(t("users.permsFromRoles"))}</h3>
+        ${userIsSuper(D) ? `<div class="note">${esc(t("users.superNote"))}</div>`
+          : D.roleIds.size === 0 ? `<div class="note warn" style="margin-bottom:12px">${esc(t("users.noRoleWarning"))}</div>` : ""}
+        <div class="hint" style="margin:-4px 0 12px">${t("users.permsHint")}</div>
+        <div id="tree-host"></div>
+      </div>
+
+      <div class="footer-bar">
+        ${D.isNew ? "" : `<button class="btn" data-act="reset">${esc(t("common.reset"))}</button>`}
+        <button class="btn primary" data-act="save-user">${esc(t(D.isNew ? "users.create" : "common.save"))}</button>
+      </div>`;
+  }
+
+  function roleHtml(D) {
+    return `
+      <div class="detail-head">
+        <h2>${D.isNew ? esc(t("roles.new")) : esc(D.name)}</h2>
+        ${D.isSuper ? `<span class="pill super">${esc(t("common.super"))}</span>` : ""}
+        <span class="spacer"></span>
+        ${D.isNew || D.isSuper ? "" : `<button class="btn danger small" data-act="delete-role">${esc(t("common.delete"))}</button>`}
+      </div>
+      <div class="section">
+        <h3>${esc(t("roles.info"))}</h3>
+        <div class="grid2">
+          <label class="field"><span>${esc(t("roles.name"))}</span>
+            <input type="text" data-f="name" value="${esc(D.name)}" ${D.isSuper ? "disabled" : ""} autocomplete="off"></label>
+          <label class="field"><span>${esc(t("roles.description"))}</span>
+            <input type="text" data-f="description" value="${esc(D.description)}" autocomplete="off"></label>
+        </div>
+      </div>
+      <div class="section">
+        <h3>${esc(t("roles.permissions"))}</h3>
+        ${D.isSuper ? `<div class="note">${esc(t("roles.superNote"))}</div>` : `<div id="tree-host"></div>`}
+      </div>
+      <div class="footer-bar">
+        ${D.isNew ? "" : `<button class="btn" data-act="reset">${esc(t("common.reset"))}</button>`}
+        <button class="btn primary" data-act="save-role">${esc(t(D.isNew ? "roles.create" : "common.save"))}</button>
+      </div>`;
+  }
+
+  function userIsSuper(D) {
+    return (S.roles || []).some(r => D.roleIds.has(r.id) && isSuperRole(r));
+  }
+  function inheritedPerms(D) {
+    const set = new Map();
+    if (D.kind !== "user") return set;
+    (S.roles || []).filter(r => D.roleIds.has(r.id)).forEach(r => r.permissions.forEach(p => {
+      if (!set.has(p)) set.set(p, r.name);
+    }));
+    return set;
+  }
+
+  // ================= Permission tree =================
+  function renderTree() {
+    const host = $("tree-host");
+    if (!host) return;
+    const D = S.draft;
+    if (S.errors.groups) { host.innerHTML = `<div class="note warn">${esc(S.errors.groups)}</div>`; return; }
+    if (!S.groups) { host.innerHTML = `<div class="hint">${esc(t("common.loading"))}</div>`; return; }
+    const inherited = inheritedPerms(D);
+    const allSuper = D.kind === "user" && userIsSuper(D);
+    const readOnly = D.kind === "user";   // users get no direct permissions; only those from roles are shown
+    const f = S.treeFilter.toLowerCase();
+    const total = S.groups.reduce((n, g) => n + g.actions.length, 0);
+    const effective = new Set([...D.perms, ...inherited.keys()]);
+
+    const showNew = D.kind === "role" && !allSuper;
+    const isNew = (a) => showNew && a.roleCount === 0 && !a.isStale;
+    const groupsHtml = S.groups.map((g, gi) => {
+      const label = (g.area ? g.area + " · " : "") + (g.displayName || g.controller);
+      const haystack = (a) => [a.key, a.displayName, a.description, a.route, label, g.controller].filter(Boolean).join(" ").toLowerCase();
+      const actions = g.actions.filter(a => (!f || haystack(a).includes(f)) && (!S.treeOnlyNew || isNew(a)));
+      if (!actions.length) return "";
+      const rows = actions.map(a => {
+        const from = inherited.get(a.key);
+        const checked = allSuper || from || (!readOnly && D.perms.has(a.key));
+        const locked = readOnly || allSuper || !!from;
+        const method = (a.httpMethods || "ANY").split(",")[0];
+        const title = a.description ? a.key + " — " + a.description : a.key;
+        const badges = (isNew(a) ? `<span class="badge-new" title="${esc(t("tree.newTitle"))}">${esc(t("tree.new"))}</span>` : "")
+          + (a.isStale ? `<span class="stale" title="${esc(t("tree.notInCodeTitle"))}">${esc(t("tree.notInCode"))}</span>` : "");
+        const name = a.displayName
+          ? `${esc(a.displayName)}${badges}<span class="key">${esc(a.key)}</span>`
+          : `${esc(a.action)}${badges}`;
+        return `<label class="action ${locked ? "inherited" : ""}" title="${esc(title)}">
+          <input type="checkbox" data-perm="${esc(a.key)}" ${checked ? "checked" : ""} ${locked ? "disabled" : ""}>
+          <span class="m ${esc(method)}">${esc(method)}</span>
+          <span class="aname">${name}</span>
+          <span class="route">${esc(a.route ? "/" + a.route : "")}</span>
+          ${from ? `<span class="from-role">${esc(from)}</span>` : "<span></span>"}
+        </label>`;
+      }).join("");
+      const own = g.actions.filter(a => effective.has(a.key)).length;
+      const newCount = g.actions.filter(isNew).length;
+      return `<div class="group">
+        <div class="group-head" data-group="${gi}">
+          <input type="checkbox" data-gcheck="${gi}" ${allSuper ? "disabled checked" : ""}>
+          <span class="title">${esc(label)}${g.displayName ? `<span class="gkey">${esc(g.controller)}</span>` : ""}</span>
+          <span class="meta">${newCount ? `<span class="badge-new">${esc(t("tree.newCount", { n: newCount }))}</span> ` : ""}${allSuper ? g.actions.length : own} / ${g.actions.length}</span>
+        </div>
+        <div class="actions">${rows}</div>
+      </div>`;
+    }).join("");
+
+    host.innerHTML = `
+      <div class="tree-tools">
+        <input type="search" id="tree-filter" placeholder="${esc(t("tree.search"))}" value="${esc(S.treeFilter)}">
+        ${showNew ? `<label class="only-new"><input type="checkbox" id="tree-only-new" ${S.treeOnlyNew ? "checked" : ""}> ${esc(t("tree.onlyNew"))}</label>` : ""}
+        <span class="count">${esc(t("tree.count", { n: allSuper ? total : effective.size, total }))}</span>
+      </div>
+      <div class="tree">${groupsHtml || `<div class="hint">${esc(t("tree.noMatch"))}</div>`}</div>`;
+
+    // Group checkbox state (all / some)
+    if (readOnly && !allSuper) {
+      S.groups.forEach((g, gi) => {
+        const cb = host.querySelector(`[data-gcheck="${gi}"]`);
+        if (!cb) return;
+        const on = g.actions.filter(a => effective.has(a.key)).length;
+        cb.checked = on > 0 && on === g.actions.length;
+        cb.indeterminate = on > 0 && on < g.actions.length;
+        cb.disabled = true;
+      });
+    } else if (!allSuper) {
+      S.groups.forEach((g, gi) => {
+        const cb = host.querySelector(`[data-gcheck="${gi}"]`);
+        if (!cb) return;
+        const free = g.actions.filter(a => !inherited.has(a.key));
+        const on = free.filter(a => D.perms.has(a.key)).length;
+        cb.checked = free.length > 0 && on === free.length;
+        cb.indeterminate = on > 0 && on < free.length;
+        cb.disabled = free.length === 0;
+      });
+    }
+
+    const onlyNew = $("tree-only-new");
+    if (onlyNew) onlyNew.addEventListener("change", (e) => { S.treeOnlyNew = e.target.checked; renderTree(); });
+
+    $("tree-filter").addEventListener("input", (e) => {
+      S.treeFilter = e.target.value;
+      const pos = e.target.selectionStart;
+      renderTree();
+      const n = $("tree-filter"); n.focus(); n.setSelectionRange(pos, pos);
+    });
+  }
+
+  // ================= Detail events =================
+  $("detail").addEventListener("input", (e) => {
+    const f = e.target.dataset.f;
+    if (f && S.draft) S.draft[f] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+  });
+
+  $("detail").addEventListener("change", (e) => {
+    const el = e.target, D = S.draft;
+    if (!D) return;
+    if (el.dataset.f && el.type === "checkbox") { D[el.dataset.f] = el.checked; return; }
+    if (el.dataset.role) {
+      const id = Number(el.dataset.role);
+      el.checked ? D.roleIds.add(id) : D.roleIds.delete(id);
+      renderDetail();
+      return;
+    }
+    if (el.dataset.perm) {
+      el.checked ? D.perms.add(el.dataset.perm) : D.perms.delete(el.dataset.perm);
+      renderTree();
+      return;
+    }
+    if (el.dataset.gcheck !== undefined) {
+      const g = S.groups[Number(el.dataset.gcheck)];
+      const inherited = inheritedPerms(D);
+      g.actions.filter(a => !inherited.has(a.key)).forEach(a => el.checked ? D.perms.add(a.key) : D.perms.delete(a.key));
+      renderTree();
+    }
+  });
+
+  $("detail").addEventListener("click", async (e) => {
+    // Clicking a group header toggles its checkbox
+    const head = e.target.closest(".group-head");
+    if (head && e.target.tagName !== "INPUT") {
+      const cb = head.querySelector("input");
+      if (cb && !cb.disabled) { cb.checked = !cb.checked; cb.indeterminate = false; cb.dispatchEvent(new Event("change", { bubbles: true })); }
+      return;
+    }
+    const sec = e.target.closest("[data-sec]");
+    if (sec) {
+      sec.disabled = true;
+      try { await securityAction(sec.dataset.sec, sec.dataset.sid); }
+      catch (err) { toastError(err.message); }
+      finally { sec.disabled = false; }
+      return;
+    }
+    const btn = e.target.closest("[data-act]");
+    if (!btn) return;
+    const act = btn.dataset.act;
+    btn.disabled = true;
+    try {
+      if (act === "save-user") await saveUser();
+      else if (act === "save-role") await saveRole();
+      else if (act === "delete-user") await deleteUser();
+      else if (act === "delete-role") await deleteRole();
+      else if (act === "unlock") await unlockUser();
+      else if (act === "user-revoke-session") await revokeUserSession(btn.dataset.sid);
+      else if (act === "user-revoke-all") await revokeAllUserSessions();
+      else if (act === "reset") { S.tab === "users" ? selectUser(S.draft.id) : selectRole(S.draft.id); }
+    } catch (err) {
+      toastError(err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  async function refresh() {
+    await loadAll();
+    try { S.me = await api("GET", "/auth/me"); } catch { /* ignore */ }
+  }
+
+  async function saveUser() {
+    const D = S.draft;
+    if (EMAIL_LOGIN && !D.email.trim()) throw new Error(t("validation.email"));
+    if (D.isNew) {
+      if (!D.userName.trim() && (USERNAME_ONLY || !D.email.trim())) throw new Error(t("validation.userName"));
+      if (!D.password) throw new Error(t("validation.password"));
+      const created = await api("POST", "/users", {
+        userName: D.userName.trim() || null, password: D.password, email: D.email.trim() || null,
+        roleIds: [...D.roleIds]
+      });
+      await refresh();
+      S.tab = "users";
+      selectUser(created.id);
+      await showSuccess("success.userCreated", { name: created.userName });
+      return;
+    }
+    await api("PUT", `/users/${D.id}`, { email: D.email.trim() || null, isActive: D.isActive });
+    await api("PUT", `/users/${D.id}/roles`, { roleIds: [...D.roleIds] });
+    if (D.password) await api("PUT", `/users/${D.id}/password`, { newPassword: D.password });
+    await refresh();
+    selectUser(D.id);
+    await showSuccess("success.userSaved", { name: D.userName });
+  }
+
+  async function saveRole() {
+    const D = S.draft;
+    if (!D.name.trim()) throw new Error(t("validation.roleName"));
+    if (D.isNew) {
+      const created = await api("POST", "/roles", { name: D.name.trim(), description: D.description.trim() || null, permissionKeys: [...D.perms] });
+      await refresh();
+      selectRole(created.id);
+      await showSuccess("success.roleCreated", { name: created.name });
+      return;
+    }
+    await api("PUT", `/roles/${D.id}`, { name: D.name.trim(), description: D.description.trim() || null });
+    if (!D.isSuper) await api("PUT", `/roles/${D.id}/permissions`, { permissionKeys: [...D.perms] });
+    await refresh();
+    selectRole(D.id);
+    await showSuccess("success.roleSaved", { name: D.name.trim() });
+  }
+
+  async function deleteUser() {
+    const D = S.draft;
+    if (!await confirmDanger("confirm.deleteUserTitle", "confirm.deleteUser", { name: D.userName })) return;
+    await api("DELETE", `/users/${D.id}`);
+    S.draft = null; S.selUser = null;
+    await refresh();
+    render();
+    await showSuccess("success.userDeleted", { name: D.userName });
+  }
+
+  async function deleteRole() {
+    const D = S.draft;
+    if (!await confirmDanger("confirm.deleteRoleTitle", "confirm.deleteRole", { name: D.name })) return;
+    await api("DELETE", `/roles/${D.id}`);
+    S.draft = null; S.selRole = null;
+    await refresh();
+    render();
+    await showSuccess("success.roleDeleted", { name: D.name });
+  }
+
+  async function unlockUser() {
+    const D = S.draft;
+    await api("POST", `/users/${D.id}/unlock`);
+    await refresh();
+    selectUser(D.id);
+    await showSuccess("success.unlocked", { name: D.userName });
+  }
+
+
+  // ================= Security (password + sessions) =================
+  async function loadSecurity() {
+    const X = S.security;
+    X.loading = true; X.error = null;
+    renderSecurity();
+    try {
+      X.sessions = await api("GET", "/auth/sessions");
+    } catch (err) { X.error = err.message; }
+    X.loading = false;
+    if (S.tab === "security") renderSecurity();
+  }
+
+  function sessionsTable(items, opts) {
+    if (!items) return `<div class="empty">${esc(t("common.loading"))}</div>`;
+    if (!items.length) return `<div class="hint">${esc(t("sessions.empty"))}</div>`;
+    const rows = items.map(s => `<tr>
+      <td><span class="dev-name" title="${esc(s.userAgent || "")}">${esc(s.deviceName || t("sessions.unknownDevice"))}</span>${s.isCurrent ? `<span class="pill super" style="margin-left:6px">${esc(t("sessions.current"))}</span>` : ""}</td>
+      <td class="ip">${esc(s.ipAddress || "—")}</td>
+      <td class="time">${esc(formatDateTime(s.createdAt))}</td>
+      <td class="time">${esc(formatDateTime(s.lastSeenAt))}</td>
+      <td class="act-cell">${s.isCurrent ? "" : `<button class="btn small" ${opts.attr}="${opts.one}" data-sid="${esc(s.id)}">${esc(t("sessions.revoke"))}</button>`}</td>
+    </tr>`).join("");
+    const others = items.filter(s => !s.isCurrent).length;
+    return `
+      <div class="table-wrap"><table class="audit sessions">
+        <thead><tr><th>${esc(t("sessions.device"))}</th><th>IP</th><th>${esc(t("sessions.created"))}</th><th>${esc(t("sessions.lastSeen"))}</th><th></th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+      ${others ? `<div class="sec-actions"><button class="btn small danger" ${opts.attr}="${opts.all}">${esc(t(opts.allLabel))}</button></div>` : ""}`;
+  }
+
+  function renderSecurity() {
+    const X = S.security;
+    const d = $("detail");
+    d.innerHTML = `
+      ${X.error ? `<div class="note warn">${esc(X.error)}</div>` : ""}
+      <div class="section" style="border-top:0;padding-top:0">
+        <h3>${esc(t("security.account"))}</h3>
+        <div class="sec-row">
+          <div><b>${esc(S.me ? S.me.userName : "")}</b><div class="hint">${esc(t("security.passwordHint"))}</div></div>
+          <button class="btn small" data-sec="password">${esc(t("account.changePassword"))}</button>
+        </div>
+      </div>
+      <div class="section">
+        <h3>${esc(t("sessions.title"))}</h3>
+        ${sessionsTable(X.sessions, { attr: "data-sec", one: "revoke", all: "revoke-others", allLabel: "sessions.revokeOthers" })}
+      </div>`;
+  }
+
+  async function securityAction(action, sid) {
+    if (action === "password") { await changeOwnPassword(); return loadSecurity(); }
+    if (action === "revoke") {
+      if (!await confirmAsk("sessions.confirmTitle", "sessions.confirmText", {}, "sessions.revoke")) return;
+      await api("DELETE", "/auth/sessions/" + encodeURIComponent(sid));
+      await loadSecurity();
+      return showSuccess("success.sessionRevoked", {});
+    }
+    if (action === "revoke-others") {
+      if (!await confirmAsk("sessions.confirmTitle", "sessions.confirmOthersText", {}, "sessions.revokeOthers")) return;
+      const r = await api("POST", "/auth/sessions/revoke-others");
+      await loadSecurity();
+      return showSuccess("success.sessionsRevoked", { n: r ? r.revoked : 0 });
+    }
+  }
+
+  function confirmAsk(titleKey, textKey, vars, okKey) {
+    return openModal({
+      icon: ICON_WARN, iconCls: "danger", title: t(titleKey), html: th(textKey, vars),
+      buttons: [
+        { label: t("common.cancel"), value: false, cancel: true },
+        { label: t(okKey), cls: "danger-solid", value: true }
+      ]
+    });
+  }
+
+  // ----- User details: sessions (SuperAdmin)
+  async function loadUserSessions(userId) {
+    const U = S.userSessions;
+    U.userId = userId; U.items = null; U.error = null; U.loading = true;
+    try { U.items = await api("GET", `/users/${userId}/sessions`); }
+    catch (err) { U.error = err.message; }
+    U.loading = false;
+    if (S.draft && S.draft.kind === "user" && S.draft.id === userId) renderUserSessions();
+  }
+
+  function renderUserSessions() {
+    const host = $("user-sessions-host");
+    if (!host || !S.draft) return;
+    const U = S.userSessions;
+    if (U.userId !== S.draft.id) { host.innerHTML = `<div class="empty">${esc(t("common.loading"))}</div>`; loadUserSessions(S.draft.id); return; }
+    host.innerHTML = `<div class="hint" style="margin:0 0 8px">${esc(t("sessions.title"))}</div>` +
+      (U.error ? `<div class="note warn">${esc(U.error)}</div>`
+        : sessionsTable(U.items, { attr: "data-act", one: "user-revoke-session", all: "user-revoke-all", allLabel: "sessions.revokeAll" }));
+  }
+
+  async function revokeUserSession(sid) {
+    const D = S.draft;
+    if (!await confirmAsk("sessions.confirmTitle", "sessions.confirmText", {}, "sessions.revoke")) return;
+    await api("DELETE", `/users/${D.id}/sessions/${encodeURIComponent(sid)}`);
+    await loadUserSessions(D.id);
+    await showSuccess("success.sessionRevoked", {});
+  }
+
+  async function revokeAllUserSessions() {
+    const D = S.draft;
+    if (!await confirmAsk("sessions.confirmTitle", "sessions.confirmAllText", { name: D.userName }, "sessions.revokeAll")) return;
+    const r = await api("DELETE", `/users/${D.id}/sessions`);
+    await loadUserSessions(D.id);
+    await showSuccess("success.sessionsRevoked", { n: r ? r.revoked : 0 });
+  }
+
+
+  // ================= Pagination =================
+  const PAGE_SIZE = 50;
+
+  /** Pager: "1–50 / 230" + ‹ 1 2 3 … 5 › (newest on page 1). */
+  function pagerHtml(page, total) {
+    if (!total) return "";
+    const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    const from = page * PAGE_SIZE + 1, to = Math.min(total, (page + 1) * PAGE_SIZE);
+    const nums = [];
+    for (let i = 0; i < pages; i++) {
+      if (i === 0 || i === pages - 1 || Math.abs(i - page) <= 2) nums.push(i);
+      else if (nums[nums.length - 1] !== "…") nums.push("…");
+    }
+    return `
+      <div class="pager">
+        <span class="range">${esc(t("pager.range", { from, to, total }))}</span>
+        ${pages > 1 ? `<div class="pages">
+          <button data-pg="${page - 1}" ${page === 0 ? "disabled" : ""} aria-label="${esc(t("pager.prev"))}" title="${esc(t("pager.prev"))}">‹</button>
+          ${nums.map(n => n === "…" ? `<span class="gap">…</span>`
+            : `<button data-pg="${n}" class="${n === page ? "current" : ""}" ${n === page ? "disabled aria-current=\"page\"" : ""}>${n + 1}</button>`).join("")}
+          <button data-pg="${page + 1}" ${page >= pages - 1 ? "disabled" : ""} aria-label="${esc(t("pager.next"))}" title="${esc(t("pager.next"))}">›</button>
+        </div>` : ""}
+      </div>`;
+  }
+
+  function bindPager(container, load) {
+    container.querySelectorAll("[data-pg]").forEach(b => b.addEventListener("click", () => {
+      load(Number(b.dataset.pg));
+      container.scrollIntoView({ block: "start", behavior: "smooth" });
+    }));
+  }
+
+  // ================= Audit log =================
+  const AUDIT_ACTIONS = ["login_succeeded", "login_failed", "account_locked", "logout", "token_reuse_detected",
+    "password_changed", "password_reset_requested", "password_reset_completed",
+    "user_created", "user_updated", "user_deleted", "user_roles_changed", "user_password_set", "user_unlocked",
+    "role_created", "role_updated", "role_deleted", "role_permissions_changed",
+    "session_revoked", "sessions_revoked"];
+  const AUDIT_OK = ["login_succeeded", "password_changed", "password_reset_completed", "user_created", "role_created", "user_unlocked"];
+  const AUDIT_BAD = ["login_failed", "account_locked", "token_reuse_detected", "user_deleted", "role_deleted"];
+
+  async function loadAudit(page) {
+    const A = S.audit;
+    A.page = Math.max(0, page || 0);
+    A.loading = true; A.error = null;
+    renderAudit();
+    const q = new URLSearchParams({ skip: A.page * PAGE_SIZE, take: PAGE_SIZE });
+    if (A.action) q.set("action", A.action);
+    if (A.search) q.set("search", A.search);
+    try {
+      const result = await api("GET", "/audit?" + q.toString());
+      A.items = result.items;
+      A.total = result.total;
+    } catch (err) { A.error = err.message; }
+    A.loading = false;
+    if (S.tab === "audit") renderAudit();
+  }
+
+  function formatDateTime(iso) {
+    if (!iso) return "—";
+    const date = new Date(/Z$|[+-]\d\d:\d\d$/.test(iso) ? iso : iso + "Z");
+    return date.toLocaleString(locale(), { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  }
+
+  function auditDetails(e) {
+    if (!e.details) return "";
+    let d;
+    try { d = JSON.parse(e.details); } catch { return esc(e.details); }
+    const list = (a) => (a || []).map(esc).join(", ");
+    const val = (v, key) => v === null || v === undefined || v === "" ? "—"
+      : typeof v === "boolean" && key === "isActive" ? esc(t(v ? "common.active" : "common.inactive")) : esc(v);
+    switch (e.action) {
+      case "login_failed": return esc(t("audit.reason." + d.reason));
+      case "sessions_revoked": return esc(t("audit.sessionsRevoked", { n: d.count }));
+      case "session_revoked": return d.session ? `<span class="muted">${esc(String(d.session).slice(0, 8))}…</span>` : "";
+      case "account_locked": return esc(t("audit.lockedUntil", { time: formatDateTime(d.until) }));
+      case "user_roles_changed":
+      case "role_permissions_changed":
+        return [d.added && d.added.length ? `<span class="diff-add">+ ${list(d.added)}</span>` : "",
+                d.removed && d.removed.length ? `<span class="diff-rem">− ${list(d.removed)}</span>` : ""].filter(Boolean).join("<br>");
+      case "user_updated":
+      case "role_updated":
+        return Object.keys(d).map(k => `${esc(t("audit.field." + k))}: ${val(d[k].from, k)} → ${val(d[k].to, k)}`).join("<br>");
+      case "user_created":
+        return [d.email ? esc(d.email) : "", d.roles && d.roles.length ? esc(t("users.roles")) + ": " + list(d.roles) : ""].filter(Boolean).join(" · ");
+      case "role_created":
+        return esc(t("roles.permCount", { n: (d.permissions || []).length }));
+      case "user_deleted":
+        return d.email ? esc(d.email) : "";
+      case "password_reset_requested":
+        return d.sent === false ? `<span class="diff-rem">${esc(t("audit.emailFailed"))}</span>` : esc(t("audit.emailSent"));
+      default:
+        return esc(e.details);
+    }
+  }
+
+  function renderAudit() {
+    const A = S.audit;
+    const d = $("detail");
+    const rows = A.items.map(e => {
+      const cls = AUDIT_OK.includes(e.action) ? "ok" : AUDIT_BAD.includes(e.action) ? "bad" : "info";
+      return `<tr>
+        <td class="time">${esc(formatDateTime(e.timestamp))}</td>
+        <td>${e.actorUserName ? esc(e.actorUserName) : `<span class="muted">—</span>`}</td>
+        <td><span class="act ${cls}">${esc(t("audit.action." + e.action))}</span></td>
+        <td>${e.targetName ? esc(e.targetName) : `<span class="muted">—</span>`}</td>
+        <td>${auditDetails(e)}</td>
+        <td class="ip">${esc(e.ipAddress || "")}</td>
+      </tr>`;
+    }).join("");
+
+    d.innerHTML = `
+      <div class="audit-tools">
+        <select id="audit-action" aria-label="${esc(t("audit.filterAction"))}">
+          <option value="">${esc(t("audit.allActions"))}</option>
+          ${AUDIT_ACTIONS.map(a => `<option value="${a}" ${A.action === a ? "selected" : ""}>${esc(t("audit.action." + a))}</option>`).join("")}
+        </select>
+        <input type="search" id="audit-search" placeholder="${esc(t("audit.search"))}" value="${esc(A.search)}">
+        <button class="btn small" id="audit-refresh">${esc(t("audit.refresh"))}</button>
+        <span class="total">${esc(t("audit.total", { n: A.total }))}</span>
+      </div>
+      ${A.error ? `<div class="note warn">${esc(A.error)}</div>` : ""}
+      <div class="table-wrap">
+        <table class="audit">
+          <thead><tr>
+            <th>${esc(t("audit.col.time"))}</th><th>${esc(t("audit.col.actor"))}</th><th>${esc(t("audit.col.action"))}</th>
+            <th>${esc(t("audit.col.target"))}</th><th>${esc(t("audit.col.details"))}</th><th>IP</th>
+          </tr></thead>
+          <tbody>${rows || `<tr><td colspan="6" class="empty">${esc(A.loading ? t("common.loading") : t("audit.empty"))}</td></tr>`}</tbody>
+        </table>
+      </div>
+      ${pagerHtml(A.page, A.total)}`;
+
+    $("audit-action").addEventListener("change", (e) => { A.action = e.target.value; loadAudit(0); });
+    let timer;
+    $("audit-search").addEventListener("input", (e) => {
+      clearTimeout(timer);
+      const value = e.target.value;
+      timer = setTimeout(() => { A.search = value.trim(); loadAudit(0).then(() => {
+        const n = $("audit-search"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }); }, 350);
+    });
+    $("audit-refresh").addEventListener("click", () => loadAudit(A.page));
+    bindPager(d, loadAudit);
+  }
+
+  // ================= Request logs =================
+  async function loadRequests(page) {
+    const R = S.requests;
+    R.page = Math.max(0, page || 0);
+    R.loading = true; R.error = null;
+    renderRequests();
+    const q = new URLSearchParams({ skip: R.page * PAGE_SIZE, take: PAGE_SIZE });
+    for (const k of ["method", "status", "path", "user", "ip"]) if (R[k]) q.set(k, R[k]);
+    try {
+      const result = await api("GET", "/request-logs?" + q.toString());
+      R.items = result.items;
+      R.total = result.total;
+    } catch (err) { R.error = err.message; }
+    R.loading = false;
+    if (S.tab === "requests") renderRequests();
+  }
+
+  const statusClass = (code) => "s" + String(code).charAt(0);
+
+  function renderRequests() {
+    const R = S.requests;
+    const d = $("detail");
+    const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.rf : null;
+    const rows = R.items.map(r => `
+      <tr class="clickable" data-rid="${r.id}">
+        <td class="time">${esc(formatDateTime(r.timestamp))}</td>
+        <td><span class="m ${esc(r.method)}" style="display:inline-block;min-width:52px">${esc(r.method)}</span></td>
+        <td class="path" title="${esc(r.path + (r.queryString || ""))}">${esc(r.path)}<span class="muted">${esc(r.queryString || "")}</span></td>
+        <td><span class="status ${statusClass(r.statusCode)}">${r.statusCode}</span>${r.hasError ? '<span class="err-dot"></span>' : ""}</td>
+        <td class="num">${r.durationMs} ms</td>
+        <td>${r.userName ? esc(r.userName) : '<span class="muted">—</span>'}</td>
+        <td class="ip">${esc(r.ipAddress || "")}</td>
+      </tr>`).join("");
+
+    d.innerHTML = `
+      <div class="audit-tools">
+        <select data-rf="method" aria-label="${esc(t("requests.method"))}">
+          <option value="">${esc(t("requests.allMethods"))}</option>
+          ${["GET", "POST", "PUT", "PATCH", "DELETE"].map(m => `<option ${R.method === m ? "selected" : ""}>${m}</option>`).join("")}
+        </select>
+        <select data-rf="status" aria-label="${esc(t("requests.status"))}">
+          <option value="">${esc(t("requests.allStatuses"))}</option>
+          ${["2xx", "3xx", "4xx", "5xx"].map(s => `<option ${R.status === s ? "selected" : ""}>${s}</option>`).join("")}
+        </select>
+        <input type="search" data-rf="path" placeholder="${esc(t("requests.searchPath"))}" value="${esc(R.path)}">
+        <input type="search" data-rf="user" placeholder="${esc(t("requests.searchUser"))}" value="${esc(R.user)}" style="max-width:180px">
+        <input type="search" data-rf="ip" placeholder="IP" value="${esc(R.ip)}" style="max-width:140px">
+        <button class="btn small" id="req-refresh">${esc(t("audit.refresh"))}</button>
+        <span class="total">${esc(t("audit.total", { n: R.total }))}</span>
+      </div>
+      ${R.error ? `<div class="note warn">${esc(R.error)}</div>` : ""}
+      <div class="table-wrap">
+        <table class="audit">
+          <thead><tr>
+            <th>${esc(t("audit.col.time"))}</th><th>${esc(t("requests.method"))}</th><th>${esc(t("requests.path"))}</th>
+            <th>${esc(t("requests.status"))}</th><th style="text-align:right">${esc(t("requests.duration"))}</th>
+            <th>${esc(t("requests.user"))}</th><th>IP</th>
+          </tr></thead>
+          <tbody>${rows || `<tr><td colspan="7" class="empty">${esc(R.loading ? t("common.loading") : t("audit.empty"))}</td></tr>`}</tbody>
+        </table>
+      </div>
+      ${pagerHtml(R.page, R.total)}`;
+
+    let timer;
+    d.querySelectorAll("[data-rf]").forEach(el => {
+      const key = el.dataset.rf;
+      if (el.tagName === "SELECT") {
+        el.addEventListener("change", () => { R[key] = el.value; loadRequests(0); });
+      } else {
+        el.addEventListener("input", () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => { R[key] = el.value.trim(); loadRequests(0); }, 350);
+        });
+      }
+    });
+    if (focused) {
+      const el = d.querySelector(`[data-rf="${focused}"]`);
+      if (el && el.tagName === "INPUT") { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+    }
+    $("req-refresh").addEventListener("click", () => loadRequests(R.page));
+    bindPager(d, loadRequests);
+    d.querySelectorAll("tr[data-rid]").forEach(tr => tr.addEventListener("click", () => openRequestDetail(Number(tr.dataset.rid))));
+  }
+
+  function pretty(text) {
+    if (!text) return "";
+    try { return JSON.stringify(JSON.parse(text), null, 2); } catch { return text; }
+  }
+
+  async function openRequestDetail(id) {
+    let r;
+    try { r = await api("GET", "/request-logs/" + id); } catch (err) { toastError(err.message); return; }
+    let headers = {};
+    try { headers = r.requestHeaders ? JSON.parse(r.requestHeaders) : {}; } catch { /* ignore */ }
+    const kv = (label, value) => value === null || value === undefined || value === "" ? ""
+      : `<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`;
+
+    const root = $("modal-root");
+    root.innerHTML = `
+      <div class="modal-backdrop">
+        <div class="modal wide" role="dialog" aria-modal="true">
+          <h3><span class="m ${esc(r.method)}" style="padding:3px 8px">${esc(r.method)}</span>
+            <span style="font-family:ui-monospace,Menlo,monospace;font-size:14px">${esc(r.path)}${esc(r.queryString || "")}</span>
+            <span class="status ${statusClass(r.statusCode)}">${r.statusCode}</span></h3>
+          <dl class="kv">
+            ${kv(t("audit.col.time"), formatDateTime(r.timestamp))}
+            ${kv(t("requests.duration"), r.durationMs + " ms")}
+            ${kv(t("requests.endpoint"), r.endpoint)}
+            ${kv(t("requests.user"), r.userName ? r.userName + (r.userId ? " (#" + r.userId + ")" : "") : null)}
+            ${kv("IP", r.ipAddress)}
+            ${kv("User-Agent", r.userAgent)}
+            ${kv("Referer", r.referer)}
+            ${kv("Trace ID", r.traceId)}
+            ${kv(t("requests.requestType"), r.requestContentType ? r.requestContentType + (r.requestSize != null ? " · " + r.requestSize + " B" : "") : null)}
+            ${kv(t("requests.responseType"), r.responseContentType ? r.responseContentType + (r.responseSize != null ? " · " + r.responseSize + " B" : "") : null)}
+          </dl>
+          ${r.exception ? `<div class="block-title">${esc(t("requests.exception"))}</div><pre class="code err">${esc(r.exception)}</pre>` : ""}
+          <div class="block-title">${esc(t("requests.requestBody"))}</div>
+          ${r.requestBody ? `<pre class="code">${esc(pretty(r.requestBody))}</pre>` : `<div class="hint">${esc(t("requests.noBody"))}</div>`}
+          <div class="block-title">${esc(t("requests.responseBody"))}</div>
+          ${r.responseBody ? `<pre class="code">${esc(pretty(r.responseBody))}</pre>` : `<div class="hint">${esc(t("requests.noBody"))}</div>`}
+          <div class="block-title">${esc(t("requests.headers"))}</div>
+          ${Object.keys(headers).length ? `<dl class="kv">${Object.keys(headers).map(k => kv(k, headers[k])).join("")}</dl>` : `<div class="hint">—</div>`}
+          <div class="modal-actions" style="justify-content:flex-end"><button class="btn primary" data-close>${esc(t("common.ok"))}</button></div>
+        </div>
+      </div>`;
+    const close = () => { document.removeEventListener("keydown", onKey); root.innerHTML = ""; };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    document.addEventListener("keydown", onKey);
+    root.querySelector("[data-close]").addEventListener("click", close);
+    root.querySelector(".modal-backdrop").addEventListener("click", (e) => { if (e.target.classList.contains("modal-backdrop")) close(); });
+  }
+
+  // ================= Start =================
+  S.lang = pickInitialLang();
+  document.documentElement.lang = S.lang;
+  if (EMAIL_LOGIN) {
+    $("login-user").type = $("forgot-user").type = "email";
+    $("login-user").autocomplete = $("forgot-user").autocomplete = "email";
+  }
+  $("forgot-row").classList.toggle("hidden", !FEATURES.passwordReset);
+  $("nav-audit").classList.toggle("hidden", !FEATURES.auditLog);
+  $("nav-requests").classList.toggle("hidden", !FEATURES.requestLogs);
+  applyStaticTexts();
+
+  // Password reset link from the email: ?reset=TOKEN
+  S.resetToken = new URLSearchParams(location.search).get("reset");
+  if (S.resetToken) {
+    $("app-view").classList.add("hidden");
+    $("login-view").classList.remove("hidden");
+    showPanel("reset");
+  } else {
+    showPanel("login");
+    boot();
+  }
+})();
+</script>
+</body>
+</html>

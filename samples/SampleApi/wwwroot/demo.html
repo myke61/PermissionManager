@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>pm-client.js demo</title>
+  <style>
+    [hidden] { display: none !important; }
+    body { font: 15px/1.5 system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; color: #1f2937; }
+    form, .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin: 16px 0; }
+    input { padding: 8px; margin: 4px 0; width: 100%; box-sizing: border-box; }
+    button { padding: 8px 14px; margin: 4px 4px 4px 0; border-radius: 8px; border: 1px solid #c7cbd1; background: #fff; cursor: pointer; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 8px; overflow: auto; }
+    .muted { color: #6b7280; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h1>pm-client.js demo</h1>
+  <p class="muted">Buttons are shown or disabled based on the user's permissions. The server still checks every request.</p>
+
+  <!-- Only when signed out -->
+  <form id="login" data-pm-anonymous>
+    <input id="user" placeholder="User name / email" value="admin">
+    <input id="pass" type="password" placeholder="Password">
+    <button>Sign in</button>
+    <div id="login-error" style="color:#b42318"></div>
+  </form>
+
+  <!-- Only when signed in -->
+  <div class="card" data-pm-authenticated>
+    <div>Hello <b id="name"></b> <span class="muted" id="roles"></span></div>
+    <button id="logout">Sign out</button>
+  </div>
+
+  <div class="card" data-pm-authenticated>
+    <button data-pm-permission="Products.GetAll" onclick="call('GET', '/api/products')">List products</button>
+    <button data-pm-permission="Products.Create" data-pm-mode="disable"
+            onclick="call('POST', '/api/products', { id: 3, name: 'Monitor', price: 5000 })">Add product</button>
+    <button data-pm-permission="Products.Delete" onclick="call('DELETE', '/api/products/1')">Delete product</button>
+    <button data-pm-permission="Orders.GetAll" onclick="call('GET', '/api/orders')">Orders</button>
+    <button data-pm-permission="Reports.Daily" onclick="call('GET', '/api/reports/daily')">Daily report</button>
+  </div>
+
+  <pre id="out">—</pre>
+
+  <script src="/pm-client.js"></script>
+  <script>
+    const pm = PermissionManagerClient.create({
+      onSessionExpired: () => show("Session expired, please sign in again.")
+    });
+    const $ = (id) => document.getElementById(id);
+    const show = (value) => $("out").textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+
+    pm.bindDom();                          // apply data-pm-* attributes and keep them up to date
+    pm.subscribe((state) => {
+      $("name").textContent = state.user ? state.user.userName : "";
+      $("roles").textContent = state.user ? "(" + (state.user.isSuperAdmin ? "SuperAdmin" : state.user.roles.join(", ") || "no roles") + ")" : "";
+    });
+    pm.init();                             // load permissions if a session is stored
+
+    $("login").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      $("login-error").textContent = "";
+      try { await pm.login($("user").value, $("pass").value); show(pm.user); }
+      catch (err) { $("login-error").textContent = err.message; }
+    });
+    $("logout").addEventListener("click", () => { pm.logout(); show("Signed out."); });
+
+    async function call(method, path, body) {
+      try { show(await pm.api(method, path, body) ?? "OK (empty response)"); }
+      catch (err) {
+        if (err.code === "forbidden") show("No permission: " + err.permission);
+        else if (err.code === "rate_limited") show("Too many requests, wait " + err.retryAfterSeconds + " s.");
+        else show(err.status + " " + err.message);
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      - name: Restore
+        run: dotnet restore -p:TestAllFrameworks=true
+
+      - name: Build
+        run: dotnet build --configuration Release --no-restore -p:TestAllFrameworks=true
+
+      - name: Test (.NET 10 and .NET 11)
+        run: dotnet test --configuration Release --no-build -p:TestAllFrameworks=true
+
+      - name: Pack (check only)
+        run: dotnet pack src/PermissionManager --configuration Release --no-build --output ./artifacts

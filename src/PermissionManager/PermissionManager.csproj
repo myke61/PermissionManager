@@ -1,0 +1,74 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- .NET 10 (LTS) and .NET 11 -->
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>PermissionManager</RootNamespace>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <!-- NuGet package metadata. The version is set by the release workflow from the git tag (v1.2.3 → 1.2.3). -->
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackageId>PermissionManager.AspNetCore</PackageId>
+    <Version>1.0.0-beta.1</Version>
+    <Authors>Mikail Ağırman</Authors>
+    <Copyright>Copyright (c) 2026 Mikail Ağırman</Copyright>
+    <Description>Global authentication and controller/method-level authorization for ASP.NET Core. Discovers every Controller.Action (and minimal API endpoint) as a permission, protects them with a single global filter, and ships with a built-in admin UI for users, roles and permissions. JWT + refresh tokens, active sessions, account lockout, rate limiting, audit and request logging, optional email encryption.</Description>
+    <PackageTags>aspnetcore;authorization;authentication;permissions;rbac;roles;jwt;admin-ui;minimal-api</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/myke61/PermissionManager</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/myke61/PermissionManager</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReleaseNotes>https://github.com/myke61/PermissionManager/releases</PackageReleaseNotes>
+
+    <!-- IntelliSense docs, symbols (.snupkg) and Source Link -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <!-- Lowest supported version of each dependency per target; apps can always use newer patches. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="10.0.0" />
+    <!-- Pulled in by Microsoft.IdentityModel.Tokens at 10.0.2, which has a known vulnerability (CVE-2026-128145 / GHSA-jhxf-6qff-p2jg). Pin the patched version. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net11.0'">
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="11.0.0" />
+    <!-- See above: patched version of the transitive Microsoft.Bcl.Cryptography -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Short, install-focused README shown on nuget.org (the repository README has the full docs) -->
+    <None Include="PACKAGE_README.md" Pack="true" PackagePath="\README.md" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Built-in admin UI, embedded in the package -->
+    <EmbeddedResource Include="AdminUi\index.html" LogicalName="PermissionManager.AdminUi.index.html" />
+    <!-- Language files: AdminUi/i18n/<language>.json. A new file = a new language in the picker. -->
+    <EmbeddedResource Include="AdminUi\i18n\*.json" LogicalName="PermissionManager.AdminUi.i18n.%(Filename)%(Extension)" />
+    <!-- Frontend helper: served at /pm-client.js and /pm-client.d.ts -->
+    <EmbeddedResource Include="Client\pm-client.js" LogicalName="PermissionManager.Client.pm-client.js" />
+    <EmbeddedResource Include="Client\pm-client.d.ts" LogicalName="PermissionManager.Client.pm-client.d.ts" />
+  </ItemGroup>
+
+</Project>

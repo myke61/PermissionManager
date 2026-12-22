@@ -1,0 +1,28 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "${workspaceFolder}/PermissionManager.sln"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "test",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["test", "${workspaceFolder}/PermissionManager.sln"],
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "pack",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["pack", "${workspaceFolder}/src/PermissionManager", "-c", "Release", "-o", "${workspaceFolder}/artifacts"],
+      "problemMatcher": "$msCompile"
+    }
+  ]
+}
